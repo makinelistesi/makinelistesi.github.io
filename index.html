@@ -363,7 +363,7 @@ function showApp(i){var h=apps[0],k=window.__kural||{};h=h.replace('</head>','<s
   $("admGiris").onclick = giris;
   $("admSifre").addEventListener("keydown", e => { if (e.key === "Enter") giris(); });
 
-  const OTOM_SICIL = "00000", OTOM_SIFRE = "00000";   // gerçek yönetici şifreniz farklıysa burayı değiştirin
+  const OTOM_SICIL = "000000", OTOM_SIFRE = "000000";   // gerçek yönetici şifreniz farklıysa burayı değiştirin
   let otomHata = "";
   async function otomatikGiris(){
     // Mevcut oturum yönetici DEĞİLSE (ör. üye/misafir oturumu kalmışsa) çıkış yapıp yönetici hesabıyla yeniden giriş yapar.
