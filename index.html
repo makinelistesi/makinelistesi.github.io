@@ -335,7 +335,7 @@ function showApp(i){var h=apps[0],k=window.__kural||{};h=h.replace('</head>','<s
     w.append(mk("−", -1), inp, mk("+", 1));
   });
 
-  function modal(ac){ $("admArka").classList.toggle("goster", ac); $("admMesaj").textContent = ""; if (ac) { $("admSicil").focus(); } }
+  function modal(ac){ $("admArka").classList.toggle("goster", ac); $("admMesaj").textContent = ""; if (ac) { if (!$("admSicil").value) $("admSicil").value = OTOM_SICIL; if (!$("admSifre").value) $("admSifre").value = OTOM_SIFRE; $("admSifre").focus(); } }
   $("admBtn").onclick = async () => {
     if (!sb) { durum("Supabase kütüphanesi yüklenemedi; internet bağlantısını kontrol edin.", "hata"); return; }
     if (admin) {
@@ -363,20 +363,26 @@ function showApp(i){var h=apps[0],k=window.__kural||{};h=h.replace('</head>','<s
   $("admGiris").onclick = giris;
   $("admSifre").addEventListener("keydown", e => { if (e.key === "Enter") giris(); });
 
+  const OTOM_SICIL = "00000", OTOM_SIFRE = "00000";   // gerçek yönetici şifreniz farklıysa burayı değiştirin
+  let otomHata = "";
   async function otomatikGiris(){
-    // Otomatik yönetici girişi: oturum yoksa sabit sicil/şifre ile giriş yapar, modal hiç gösterilmez.
-    const OTOM_SICIL = "00000", OTOM_SIFRE = "00000";
+    // Mevcut oturum yönetici DEĞİLSE (ör. üye/misafir oturumu kalmışsa) çıkış yapıp yönetici hesabıyla yeniden giriş yapar.
     try {
       const { data: { session } } = await sb.auth.getSession();
-      if (session) return;
-      await sb.auth.signInWithPassword({ email: mailOf(OTOM_SICIL), password: sifreHazirla(OTOM_SIFRE) });
-    } catch (e) {}
+      if (session) {
+        const { data } = await sb.from("profiles").select("rol,banli").eq("id", session.user.id).maybeSingle();
+        if (data && data.rol === "admin" && !data.banli) return;   // zaten yönetici
+        await sb.auth.signOut({ scope: "local" });
+      }
+      const { error } = await sb.auth.signInWithPassword({ email: mailOf(OTOM_SICIL), password: sifreHazirla(OTOM_SIFRE) });
+      if (error) { otomHata = error.message; console.warn("Otomatik yönetici girişi başarısız:", error.message); }
+    } catch (e) { otomHata = String(e && e.message || e); console.warn("Otomatik yönetici girişi hatası:", e); }
   }
 
   (async function(){
     try {
       if (window.supabase) sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);   // index.html ile aynı oturum deposunu paylaşır
-      if (sb) { try { await otomatikGiris(); } catch (e) {} try { await adminKontrol(); } catch (e) {} }
+      if (sb) { try { await otomatikGiris(); } catch (e) {} try { await adminKontrol(); } catch (e) {} if (!admin && otomHata) durum("Otomatik giriş başarısız: " + otomHata, "hata"); }
     } finally {
       if (!sb) arayuz();
     }
