@@ -217,6 +217,9 @@ input:focus,select:focus{outline:2px solid var(--blue);outline-offset:0}
 .oz-chip{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 10px;min-width:0}
 .oz-chip small{font-size:11px;color:var(--mut)}
 .oz-chip b{font-size:14px;color:var(--fg)}
+.oz-chip .hesap-ilerleme{display:block;width:100%;height:6px;margin-top:7px;overflow:hidden;border-radius:999px;background:var(--line)}
+.oz-chip .hesap-ilerleme span{display:block;height:100%;border-radius:999px;background:var(--blue);transition:width .35s ease}
+.oz-chip .hesap-yuzde{display:block;margin-top:3px;font-size:10px;color:var(--mut);text-align:right}
 .oz-chip.vurgu{border-color:var(--blue)}
 .oz-chip.vurgu b{color:var(--blue)}
 .benim-gun{margin:8px 0 10px}
@@ -4513,12 +4516,16 @@ function ozetChipListesi(g) {
   c.push([
     "8 saatlik baz (35 dk mola payı orantılı düşülmüş, tahmini" + (canli ? ", canlı" : "") + ")",
     (hesapHazir && calDk >= MIN_DINLEN_DK) ? fmt(Math.round(g.net / calDk * NET_DK * 10) / 10) + " sayı" : "Hesaplanıyor (en az " + MIN_DINLEN_DK + " dk ölçüm gerekli)",
-    canli
+    canli,
+    "",
+    !(hesapHazir && calDk >= MIN_DINLEN_DK) && g.net > 0 ? { progress: Math.min(100, calDk / MIN_DINLEN_DK * 100), label: MIN_DINLEN_DK + " dk ölçüm" } : null
   ]);
   c.push([
     "Ortalama (saatte, mola payı düşülmüş)",
     hesapHazir ? fmt(Math.round(g.net / calDk * 60 * 10) / 10) + " sayı/saat" : "Hesaplanıyor",
-    true
+    true,
+    "",
+    !hesapHazir && g.net > 0 ? { progress: Math.min(100, calDk / MIN_HIZ_DK * 100), label: MIN_HIZ_DK + " dk ölçüm" } : null
   ]);
 
   // Hedef ve kalan sayı, hız hesabı henüz oluşmasa da her kullanıcıda görünür.
@@ -4554,7 +4561,17 @@ function ozetChipListesi(g) {
 // Kayıt (log) farkları eski n2–n6 değerlerini ve kaçan kayıtları yakalayamaz; toplamlar bu yüzden tablodan alınır.
 function yukluVardiyaBas() { const [y, m, d] = String(secili).split("-").map(Number); if (!y) return NaN; return Date.UTC(y, m - 1, d, 0, 0, 0) - 3 * 3600000 + gv * 8 * 3600000; }
 function tabloToplami(uid) { const l = rows.filter(x => x.user_id === uid); return l.length ? l.reduce((a, r) => a + rsum(r), 0) : null; }
-const ozChip = ([k, v, vurgu, ek]) => { const e = el("span", "oz-chip" + (vurgu ? " vurgu" : "") + (ek ? " " + ek : "")); e.append(el("small", "", k), el("b", "", v)); return e; };
+const ozChip = ([k, v, vurgu, ek, ilerleme]) => {
+  const e = el("span", "oz-chip" + (vurgu ? " vurgu" : "") + (ek ? " " + ek : ""));
+  e.append(el("small", "", k), el("b", "", v));
+  if (ilerleme) {
+    const bar = el("span", "hesap-ilerleme"), dolu = el("span");
+    dolu.style.width = Math.round(ilerleme.progress) + "%";
+    bar.append(dolu);
+    e.append(bar, el("small", "hesap-yuzde", ilerleme.label + " · %" + Math.round(ilerleme.progress)));
+  }
+  return e;
+};
 // Kullanıcının özet kutularının altında hedef ilerleme çubukları (özeti görebilen herkes görür; yalnızca canlı vardiyada)
 function ozetHedefCubuklari(g) {
   if (typeof hedefSatirlari !== "function" || !g.t.length) return null;
