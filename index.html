@@ -227,15 +227,38 @@ function showApp(i){var h=apps[0],k=window.__kural||{};h=h.replace('</head>','<s
     } catch (e) { return true; }
   }
   async function erisimUygula(){
-    const ok = await erisimKontrol();
+    // Sunucu yanıt vermezse ana uygulamanın açılmasını sonsuza kadar bekletme.
+    let ok = true;
+    try {
+      ok = await Promise.race([
+        erisimKontrol(),
+        new Promise(resolve => setTimeout(() => resolve(true), 4500))
+      ]);
+    } catch (e) { ok = true; }
+
     engel = !ok;
     $("gizliKutu").hidden = ok;
     $("anaKap").hidden = !ok;
     if (!ok) { $("app").srcdoc = ""; appYuklu = false; return; }
     if (appYuklu) return;
+
+    // Önce yerel kayıtla uygulamayı hemen aç; Supabase yanıtını arkadan bekle.
     appYuklu = true;
-    if (sb) { try { await sunucudanYukle(); arayuz(); } catch (e) { durum("Sunucudaki kayıt okunamadı: " + e.message, "hata"); } }
     window.showApp(0);
+
+    if (sb) {
+      Promise.race([
+        sunucudanYukle(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("Sunucu yanıtı zaman aşımına uğradı")), 7000))
+      ]).then(() => {
+        arayuz();
+        // Sunucudan daha güncel kayıt geldiyse iframe'i yeni veriyle yenile.
+        window.showApp(cur);
+      }).catch(e => {
+        console.warn("Sunucudaki kayıt şu an okunamadı:", e.message || e);
+        durum("Sunucuya geç bağlanılıyor; cihazdaki kayıt gösteriliyor.", "hata");
+      });
+    }
   }
 
   async function kaydet(s){
