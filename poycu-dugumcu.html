@@ -38,6 +38,8 @@ details{grid-column:1/-1}details>summary{cursor:pointer;font-weight:800;padding:
 <div class="bar">
  <div class="ctl">Poycu sayısı <div class="stp"><button id="pm">−</button><b id="pv"></b><button id="pp">+</button></div></div>
  <div class="ctl">Düğümcü sayısı <div class="stp"><button id="dm">−</button><b id="dv"></b><button id="dp">+</button></div></div>
+ <div class="ctl">Düğümcü başına tonaj <input id="divin" type="number" min="1" step="any" style="width:70px;padding:7px;border:1px solid #cfe0f3;border-radius:8px;font-size:14px"></div>
+ <div class="ctl" style="font-weight:600"><span id="sug"></span> <button class="btn" id="useSug">Öneriyi uygula</button></div>
  <button class="btn" id="all">Tüm makineleri poycuya böl</button>
  <button class="btn" id="re">Yeniden dağıt</button>
  <button class="btn red" id="clr">Temizle</button>
@@ -53,11 +55,11 @@ details{grid-column:1/-1}details>summary{cursor:pointer;font-weight:800;padding:
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
-const $=id=>document.getElementById(id);
-const PAL=["#8ecae6","#ffd166","#95d5b2","#f4a6c0","#c3b1e1","#ffb88c"];
+const $=id=>document.getElementById(id);let SUG=1;
+const PAL=["#8ecae6","#ffd166","#95d5b2","#f4a6c0","#c3b1e1","#ffb88c","#b5e48c","#e9c46a","#a2d2ff","#ffafcc","#cdb4db","#99d98c"];
 const MS=[];for(let r=0;r<9;r++)for(let c=0;c<3;c++)MS.push({n:"S"+(6*r+3-c),r,c});
 const KEY="poycuDugumcuPanel_v1";
-let S={P:3,D:3,act:0,pg:{},ton:{},closed:{},seed:1},DG={};
+let S={P:3,D:3,div:45,act:0,pg:{},ton:{},closed:{},seed:1},DG={};
 try{const j=JSON.parse(localStorage.getItem(KEY)||"null");if(j&&j.pg)S=Object.assign(S,j);}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}};
 const fmt=n=>Number(n).toLocaleString("tr-TR",{maximumFractionDigits:0});
@@ -77,7 +79,7 @@ function distribute(){
   a.forEach((g,i)=>{sw[g]+=w[i];sn[g]++;sr[g]+=list[i].r;sc[g]+=list[i].c;});
   if(sn.some(x=>x===0))return 1e9;
   let k=0;const aw=tot/D,an=list.length/D;
-  for(let g=0;g<D;g++){k+=10*((sw[g]-aw)/aw)**2+(anyTon?2:0)*((sn[g]-an)/an)**2;}
+  for(let g=0;g<D;g++){k+=40*((sw[g]-aw)/aw)**2+(anyTon?1:0)*((sn[g]-an)/an)**2;}
   let sp=0;a.forEach((g,i)=>{sp+=(list[i].r-sr[g]/sn[g])**2+(list[i].c-sc[g]/sn[g])**2;});
   k+=sp/list.length*.35;
   const span={};a.forEach((g,i)=>{(span[pgi[i]]=span[pgi[i]]||new Set()).add(g);});
@@ -118,11 +120,15 @@ function chips(root,count,act,onPick,eraser){
  for(let g=0;g<count;g++){const b=document.createElement("button");b.className="chip"+(act===g?" on":"");b.style.background=PAL[g];b.textContent=(eraser?"Poycu ":"Düğümcü ")+(g+1);if(onPick)b.onclick=()=>onPick(g);else b.disabled=true,b.style.cursor="default";root.append(b);}
 }
 function render(){
- S.P=Math.max(1,Math.min(6,S.P));S.D=Math.max(1,Math.min(6,S.D));if(S.act>=S.P)S.act=S.P-1;
+ S.P=Math.max(1,Math.min(6,S.P));S.D=Math.max(1,Math.min(12,S.D));if(S.act>=S.P)S.act=S.P-1;
  MS.forEach(m=>{if(S.pg[m.n]>=S.P)S.pg[m.n]=S.P-1;if(S.closed[m.n])delete S.pg[m.n];});
  $("pv").textContent=S.P;$("dv").textContent=S.D;
  distribute();
  const nSel=Object.keys(S.pg).filter(k=>S.pg[k]!==undefined).length;
+ const tt=MS.filter(m=>S.pg[m.n]!==undefined).reduce((s,m)=>s+(Number(S.ton[m.n])||0),0);
+ const dvv=Number(S.div)>0?Number(S.div):45,raw=tt/dvv;SUG=Math.max(1,Math.min(12,Math.round(raw)));
+ $("sug").innerHTML=tt?`Toplam ${fmt(tt)} t ÷ ${dvv} = <b>${raw.toFixed(1)}</b> → öneri: <b>${SUG}</b>`:"Öneri için makine seçin ve tonaj girin";
+ $("useSug").style.display=tt?"":"none";
  $("pinfo").textContent=nSel+" / "+MS.length+" makine seçili";
  $("dinfo").textContent=Math.min(S.D,nSel)+" düğümcü";
  chips($("pchips"),S.P,S.act,g=>{S.act=g;save();render();},true);
@@ -141,6 +147,8 @@ function render(){
 function bump(k,d){S[k]+=d;save();render();}
 $("pm").onclick=()=>bump("P",-1);$("pp").onclick=()=>bump("P",1);
 $("dm").onclick=()=>bump("D",-1);$("dp").onclick=()=>bump("D",1);
+$("divin").value=S.div;$("divin").oninput=()=>{const v=Number($("divin").value);if(v>0){S.div=v;save();render();}};
+$("useSug").onclick=()=>{S.D=SUG;save();render();};
 $("re").onclick=()=>{S.seed++;save();render();};
 $("clr").onclick=()=>{S.pg={};save();render();};
 $("all").onclick=()=>{S.pg={};const op=MS.filter(m=>!S.closed[m.n]),per=op.length/S.P;op.forEach((m,i)=>{S.pg[m.n]=Math.min(S.P-1,Math.floor(i/per));});save();render();};
