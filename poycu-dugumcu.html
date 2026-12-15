@@ -22,7 +22,7 @@ main{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px;max-width:
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#d6dbe1;border:1px solid #d6dbe1}
 .cell{min-height:42px;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;font-weight:800;font-size:15px;background:#f1f3f5;color:#64748b;user-select:none}
 .cell.pick{cursor:pointer}.cell.pick:hover{filter:brightness(.95)}
-.cell.on{color:#111}.cell small{font-weight:600;font-size:12px}
+.cell.on{color:#111}.cell.closed{background:#111;color:#fff;cursor:not-allowed}.cell small{font-weight:600;font-size:12px}
 table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}
 th,td{padding:7px 8px;text-align:left;border-bottom:1px solid #e6eef7;vertical-align:top}
 th{font-size:12px;color:#31465c;background:#f0f4f8}td.m{font-variant-numeric:tabular-nums}
@@ -49,14 +49,15 @@ details{grid-column:1/-1}details>summary{cursor:pointer;font-weight:800;padding:
  <section class="card"><h2>🪢 DÜĞÜMCÜ <small id="dinfo"></small></h2>
   <p class="hint">Poycuda seçilen makineler, düğümcü sayısına göre dengeli ve yakın olacak şekilde otomatik dağıtılır.</p>
   <div class="chips" id="dchips"></div><div class="grid" id="dgrid"></div><table id="dtab"></table></section>
- <details><summary>⚖️ Tonaj (isteğin bağlı) — girilirse dağıtım tonaja göre dengelenir</summary><div class="tons" id="tons"></div></details>
+ <details open><summary>⚖️ Tonaj — index'ten otomatik çekilir <span id="src" style="font-weight:600;color:#627f9e;font-size:13px"></span></summary><div class="tons" id="tons"></div></details>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const PAL=["#8ecae6","#ffd166","#95d5b2","#f4a6c0","#c3b1e1","#ffb88c"];
 const MS=[];for(let r=0;r<9;r++)for(let c=0;c<3;c++)MS.push({n:"S"+(6*r+3-c),r,c});
 const KEY="poycuDugumcuPanel_v1";
-let S={P:3,D:3,act:0,pg:{},ton:{},seed:1},DG={};
+let S={P:3,D:3,act:0,pg:{},ton:{},closed:{},seed:1},DG={};
 try{const j=JSON.parse(localStorage.getItem(KEY)||"null");if(j&&j.pg)S=Object.assign(S,j);}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}};
 const fmt=n=>Number(n).toLocaleString("tr-TR",{maximumFractionDigits:0});
@@ -118,7 +119,7 @@ function chips(root,count,act,onPick,eraser){
 }
 function render(){
  S.P=Math.max(1,Math.min(6,S.P));S.D=Math.max(1,Math.min(6,S.D));if(S.act>=S.P)S.act=S.P-1;
- MS.forEach(m=>{if(S.pg[m.n]>=S.P)S.pg[m.n]=S.P-1;});
+ MS.forEach(m=>{if(S.pg[m.n]>=S.P)S.pg[m.n]=S.P-1;if(S.closed[m.n])delete S.pg[m.n];});
  $("pv").textContent=S.P;$("dv").textContent=S.D;
  distribute();
  const nSel=Object.keys(S.pg).filter(k=>S.pg[k]!==undefined).length;
@@ -127,8 +128,10 @@ function render(){
  chips($("pchips"),S.P,S.act,g=>{S.act=g;save();render();},true);
  chips($("dchips"),S.D,-1,null,false);
  $("pgrid").innerHTML=MS.map(m=>{const g=S.pg[m.n],on=g!==undefined;
+  if(S.closed[m.n])return `<div class="cell closed">${m.n}<small>KAPALI</small></div>`;
   return `<div class="cell pick${on?" on":""}" data-n="${m.n}" style="${on?"background:"+PAL[g]:""}">${m.n}<small>${on?"P"+(g+1):""}</small></div>`;}).join("");
  $("dgrid").innerHTML=MS.map(m=>{const g=DG[m.n],on=g!==undefined,t=Number(S.ton[m.n])||0;
+  if(S.closed[m.n])return `<div class="cell closed">${m.n}<small>KAPALI</small></div>`;
   return `<div class="cell${on?" on":""}" style="${on?"background:"+PAL[g]:""}">${m.n}<small>${on?"D"+(g+1)+(t?" · "+fmt(t):""):""}</small></div>`;}).join("");
  $("ptab").innerHTML=summary(S.pg,S.P,"Poycu");
  $("dtab").innerHTML=summary(DG,S.D,"Düğümcü");
@@ -140,8 +143,34 @@ $("pm").onclick=()=>bump("P",-1);$("pp").onclick=()=>bump("P",1);
 $("dm").onclick=()=>bump("D",-1);$("dp").onclick=()=>bump("D",1);
 $("re").onclick=()=>{S.seed++;save();render();};
 $("clr").onclick=()=>{S.pg={};save();render();};
-$("all").onclick=()=>{S.pg={};const per=MS.length/S.P;MS.forEach((m,i)=>{S.pg[m.n]=Math.min(S.P-1,Math.floor(i/per));});save();render();};
-$("tons").innerHTML=MS.slice().sort((a,b)=>num(a.n)-num(b.n)).map(m=>`<label>${m.n}<input type="number" min="0" step="any" data-n="${m.n}" placeholder="Tonaj" value="${S.ton[m.n]??""}"></label>`).join("");
-document.querySelectorAll("#tons input").forEach(i=>i.oninput=()=>{const v=i.value.trim();if(v==="")delete S.ton[i.dataset.n];else S.ton[i.dataset.n]=Number(v);save();render();});
+$("all").onclick=()=>{S.pg={};const op=MS.filter(m=>!S.closed[m.n]),per=op.length/S.P;op.forEach((m,i)=>{S.pg[m.n]=Math.min(S.P-1,Math.floor(i/per));});save();render();};
+function renderTons(){
+ $("tons").innerHTML=MS.slice().sort((a,b)=>num(a.n)-num(b.n)).map(m=>`<label>${m.n}${S.closed[m.n]?" (kapalı)":""}<input type="number" min="0" step="any" data-n="${m.n}" placeholder="Tonaj" value="${S.ton[m.n]??""}"></label>`).join("");
+ document.querySelectorAll("#tons input").forEach(i=>i.oninput=()=>{const v=i.value.trim();if(v==="")delete S.ton[i.dataset.n];else S.ton[i.dataset.n]=Number(v);save();render();});
+}
+// ===== Index ile aynı veriyi çek: önce bu tarayıcıdaki kayıt, sonra Supabase (canlı) =====
+const SB_URL="https://pgaqufqkxptoxrgtlrxv.supabase.co",SB_KEY="sb_publishable_hxb7BDh7sjAwoBDt4UjG1w_Tu6oAwO2",LS_KEY="makineDagitimPlanlayici_v1";
+function applyDeger(d,kaynak){
+ if(!d||!Array.isArray(d.machines))return false;
+ const ton={},closed={};
+ d.machines.forEach(x=>{const t=Number(x.ton);if(t>0)ton[x.name]=t;if(x.included===false)closed[x.name]=true;});
+ S.ton=ton;S.closed=closed;save();renderTons();render();
+ $("src").textContent="· "+Object.keys(ton).length+" makine tonajı çekildi ("+kaynak+")";return true;
+}
+function fromLocal(){try{const r=localStorage.getItem(LS_KEY);return r?applyDeger(JSON.parse(r),"bu cihaz"):false;}catch(e){return false;}}
+async function fromServer(){
+ try{
+  if(!window.supabase)throw new Error("supabase yüklenemedi");
+  const sb=supabase.createClient(SB_URL,SB_KEY);
+  const {data,error}=await sb.from("makine_listesi").select("deger").eq("id",1).maybeSingle();
+  if(error)throw error;
+  if(data&&applyDeger(data.deger,"sunucu"))
+   sb.channel("poycu-panel-canli").on("postgres_changes",{event:"*",schema:"public",table:"makine_listesi"},p=>{if(p.new&&p.new.deger)applyDeger(p.new.deger,"sunucu · canlı");}).subscribe();
+  else if(!data)$("src").textContent="· sunucuda tonaj kaydı yok";
+ }catch(e){if(!$("src").textContent)$("src").textContent="· sunucuya bağlanılamadı"+(e&&e.message?" ("+e.message+")":"");}
+}
+renderTons();
+fromLocal();
+fromServer();
 render();
 </script></body></html>
