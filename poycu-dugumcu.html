@@ -51,6 +51,7 @@ details{grid-column:1/-1}details>summary{cursor:pointer;font-weight:800;padding:
  <section class="card"><h2>🪢 DÜĞÜMCÜ <small id="dinfo"></small></h2>
   <p class="hint">Poycuda seçilen makineler, düğümcü sayısına göre dengeli ve yakın olacak şekilde otomatik dağıtılır.</p>
   <div class="chips" id="dchips"></div><div class="grid" id="dgrid"></div><table id="dtab"></table></section>
+ <section class="card" style="grid-column:1/-1"><h2>🔗 Poycu → Düğümcü eşleşmesi <small id="xinfo"></small></h2><p class="hint">Satır = düğümcü, sütun = poycu. Hücrede o düğümcünün makinelerinden hangilerinin hangi poycudan geldiği yazar. Kalın hücre, düğümcünün ana poycusudur (en çok tonajı veren).</p><div style="overflow-x:auto"><table id="xtab"></table></div></section>
  <details open><summary>⚖️ Tonaj — index'ten otomatik çekilir <span id="src" style="font-weight:600;color:#627f9e;font-size:13px"></span></summary><div class="tons" id="tons"></div></details>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -140,9 +141,37 @@ function render(){
   if(S.closed[m.n])return `<div class="cell closed">${m.n}<small>KAPALI</small></div>`;
   return `<div class="cell${on?" on":""}" style="${on?"background:"+PAL[g]:""}">${m.n}<small>${on?"D"+(g+1)+(t?" · "+fmt(t):""):""}</small></div>`;}).join("");
  $("ptab").innerHTML=summary(S.pg,S.P,"Poycu");
- $("dtab").innerHTML=summary(DG,S.D,"Düğümcü");
+$("dtab").innerHTML=summary(DG,S.D,"Düğümcü");
+ renderMatrix();
  document.querySelectorAll("#pgrid .pick").forEach(el=>el.onclick=()=>{
   const n=el.dataset.n;if(S.pg[n]===S.act)delete S.pg[n];else S.pg[n]=S.act;save();render();});
+}
+function renderMatrix(){
+ const Dn=Math.min(S.D,Object.keys(DG).length);
+ if(!Dn){$("xtab").innerHTML="";$("xinfo").textContent="";return;}
+ const dv=Number(S.div)>0?Number(S.div):45,tf=x=>x.toLocaleString("tr-TR",{maximumFractionDigits:1});
+ let h="<tr><th>Düğümcü</th>";
+ for(let p=0;p<S.P;p++)h+=`<th><span class="dot" style="background:${PAL[p]}"></span>Poycu ${p+1}</th>`;
+ h+="<th>Ana poycu</th></tr>";
+ const spread=Array(S.P).fill(0);
+ for(let g=0;g<Dn;g++){
+  let row=`<tr><td><span class="dot" style="background:${PAL[g]}"></span><b>Düğümcü ${g+1}</b></td>`;
+  const cells=[];
+  for(let p=0;p<S.P;p++){
+   const ms=MS.filter(m=>S.pg[m.n]===p&&DG[m.n]===g).sort((a,b)=>num(a.n)-num(b.n));
+   const t=ms.reduce((a,m)=>a+(Number(S.ton[m.n])||0),0);
+   cells.push({ms,t});if(ms.length)spread[p]++;
+  }
+  let bi=-1,bs=-1;cells.forEach((c,p)=>{const sc=c.t*1000+c.ms.length;if(c.ms.length&&sc>bs){bs=sc;bi=p;}});
+  cells.forEach((c,p)=>{
+   row+=c.ms.length?`<td style="${p===bi?"font-weight:800;background:"+PAL[p]+"55":""}">${c.ms.map(m=>m.n).join(", ")}<br><small style="color:#627f9e">${c.ms.length} mak.${c.t?" · "+tf(c.t)+" t":""}</small></td>`:`<td style="color:#b0bccb">–</td>`;
+  });
+  row+=`<td>${bi>=0?`<span class="dot" style="background:${PAL[bi]}"></span><b>Poycu ${bi+1}</b>`:"–"}</td></tr>`;
+  h+=row;
+ }
+ h+="<tr><th>Poycu kaç düğümcüye dağıldı</th>"+spread.map(x=>`<th>${x||"–"}</th>`).join("")+"<th></th></tr>";
+ $("xtab").innerHTML=h;
+ $("xinfo").textContent=Dn+" düğümcü × "+S.P+" poycu";
 }
 function bump(k,d){S[k]+=d;save();render();}
 $("pm").onclick=()=>bump("P",-1);$("pp").onclick=()=>bump("P",1);
