@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Poycu – Düğümcü Paneli</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f7fb;color:#173b5f;font-family:Arial,Helvetica,sans-serif}
+header{background:#fff;padding:12px 16px;box-shadow:0 2px 10px #173b5f12}h1{font-size:19px;margin:0}
+.sub{font-size:13px;color:#627f9e;margin-top:3px}
+.bar{display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding:10px 16px;background:#fff;border-bottom:1px solid #dde6f0}
+.ctl{display:flex;align-items:center;gap:7px;font-weight:700;font-size:14px}
+.stp{display:flex;align-items:center;gap:4px}.stp button{width:36px;height:36px;border-radius:9px;border:1px solid #cfe0f3;background:#edf5ff;color:#124c7c;font-size:20px;font-weight:700;cursor:pointer;padding:0}
+.stp b{min-width:28px;text-align:center;font-size:18px}
+.btn{border:1px solid #cfe0f3;background:#edf5ff;color:#124c7c;border-radius:10px;padding:9px 14px;font-size:14px;font-weight:700;cursor:pointer}
+.btn.red{background:#fff0ee;border-color:#f0c4c0;color:#b42318}
+main{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px;max-width:1500px;margin:0 auto}
+.card{background:#fff;border-radius:12px;padding:12px;box-shadow:0 2px 12px #173b5f12;min-width:0}
+.card h2{margin:0 0 8px;font-size:17px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card h2 small{font-size:12.5px;font-weight:700;color:#627f9e}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+.chip{border:2px solid transparent;border-radius:999px;padding:7px 13px;font-weight:800;font-size:13.5px;cursor:pointer;color:#111}
+.chip.on{border-color:#173b5f;box-shadow:0 0 0 2px #fff inset}
+.chip.eraser{background:#eef2f7;color:#475569}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#d6dbe1;border:1px solid #d6dbe1}
+.cell{min-height:42px;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;font-weight:800;font-size:15px;background:#f1f3f5;color:#64748b;user-select:none}
+.cell.pick{cursor:pointer}.cell.pick:hover{filter:brightness(.95)}
+.cell.on{color:#111}.cell small{font-weight:600;font-size:12px}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}
+th,td{padding:7px 8px;text-align:left;border-bottom:1px solid #e6eef7;vertical-align:top}
+th{font-size:12px;color:#31465c;background:#f0f4f8}td.m{font-variant-numeric:tabular-nums}
+.dot{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.hint{font-size:12.5px;color:#627f9e;margin:0 0 8px;line-height:1.4}
+details{grid-column:1/-1}details>summary{cursor:pointer;font-weight:800;padding:10px 12px;background:#fff;border-radius:12px;box-shadow:0 2px 12px #173b5f12}
+.tons{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;background:#fff;padding:10px;border-radius:0 0 12px 12px}
+.tons label{font-size:13px;font-weight:700;display:flex;flex-direction:column;gap:3px}
+.tons input{width:100%;padding:7px;border:1px solid #cfe0f3;border-radius:8px;font-size:14px}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>Poycu – Düğümcü Paneli</h1><div class="sub">Poycu makinelerini seçin; düğümcü grupları otomatik dağılır. Düğümcü sayısını siz belirlersiniz.</div></header>
+<div class="bar">
+ <div class="ctl">Poycu sayısı <div class="stp"><button id="pm">−</button><b id="pv"></b><button id="pp">+</button></div></div>
+ <div class="ctl">Düğümcü sayısı <div class="stp"><button id="dm">−</button><b id="dv"></b><button id="dp">+</button></div></div>
+ <button class="btn" id="all">Tüm makineleri poycuya böl</button>
+ <button class="btn" id="re">Yeniden dağıt</button>
+ <button class="btn red" id="clr">Temizle</button>
+</div>
+<main>
+ <section class="card"><h2>🧵 POYCU <small id="pinfo"></small></h2>
+  <p class="hint">Bir poycu seçin, sonra makinelere dokunun. Aynı makineye tekrar dokunursanız seçim kalkar.</p>
+  <div class="chips" id="pchips"></div><div class="grid" id="pgrid"></div><table id="ptab"></table></section>
+ <section class="card"><h2>🪢 DÜĞÜMCÜ <small id="dinfo"></small></h2>
+  <p class="hint">Poycuda seçilen makineler, düğümcü sayısına göre dengeli ve yakın olacak şekilde otomatik dağıtılır.</p>
+  <div class="chips" id="dchips"></div><div class="grid" id="dgrid"></div><table id="dtab"></table></section>
+ <details><summary>⚖️ Tonaj (isteğin bağlı) — girilirse dağıtım tonaja göre dengelenir</summary><div class="tons" id="tons"></div></details>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const PAL=["#8ecae6","#ffd166","#95d5b2","#f4a6c0","#c3b1e1","#ffb88c"];
+const MS=[];for(let r=0;r<9;r++)for(let c=0;c<3;c++)MS.push({n:"S"+(6*r+3-c),r,c});
+const KEY="poycuDugumcuPanel_v1";
+let S={P:3,D:3,act:0,pg:{},ton:{},seed:1},DG={};
+try{const j=JSON.parse(localStorage.getItem(KEY)||"null");if(j&&j.pg)S=Object.assign(S,j);}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}};
+const fmt=n=>Number(n).toLocaleString("tr-TR",{maximumFractionDigits:0});
+const num=n=>Number(n.slice(1));
+
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+function distribute(){
+ const list=MS.filter(m=>S.pg[m.n]!==undefined);DG={};
+ if(!list.length)return;
+ const D=Math.min(S.D,list.length),anyTon=list.some(m=>Number(S.ton[m.n])>0);
+ const tv=list.map(m=>Number(S.ton[m.n])||0).filter(x=>x>0),avgT=tv.length?tv.reduce((a,b)=>a+b,0)/tv.length:1;
+ const w=list.map(m=>anyTon?(Number(S.ton[m.n])||avgT):1),tot=w.reduce((a,b)=>a+b,0)||1;
+ const pgi=list.map(m=>S.pg[m.n]);
+ const cost=a=>{
+  const sw=Array(D).fill(0),sn=Array(D).fill(0),sr=Array(D).fill(0),sc=Array(D).fill(0);
+  a.forEach((g,i)=>{sw[g]+=w[i];sn[g]++;sr[g]+=list[i].r;sc[g]+=list[i].c;});
+  if(sn.some(x=>x===0))return 1e9;
+  let k=0;const aw=tot/D,an=list.length/D;
+  for(let g=0;g<D;g++){k+=10*((sw[g]-aw)/aw)**2+(anyTon?2:0)*((sn[g]-an)/an)**2;}
+  let sp=0;a.forEach((g,i)=>{sp+=(list[i].r-sr[g]/sn[g])**2+(list[i].c-sc[g]/sn[g])**2;});
+  k+=sp/list.length*.35;
+  const span={};a.forEach((g,i)=>{(span[pgi[i]]=span[pgi[i]]||new Set()).add(g);});
+  Object.values(span).forEach(s=>k+=.4*(s.size-1));
+  return k;};
+ // başlangıç: yılan sırasıyla ardışık parçalara böl
+ const ord=list.map((m,i)=>i).sort((x,y)=>{const a=list[x],b=list[y];return a.r-b.r||((a.r%2?-1:1)*(a.c-b.c));});
+ let best=null,bk=1e18;
+ for(let t=0;t<6;t++){
+  const R=rng(S.seed*131+t*17+7);let a=Array(list.length).fill(0),cum=0;
+  ord.forEach(i=>{a[i]=Math.min(D-1,Math.floor((cum+w[i]/2)/tot*D));cum+=w[i];});
+  if(t>0)for(let q=0;q<list.length*t;q++){const i=Math.floor(R()*list.length),j=Math.floor(R()*list.length);const x=a[i];a[i]=a[j];a[j]=x;}
+  let k=cost(a);
+  for(let it=0;it<3500;it++){
+   const i=Math.floor(R()*list.length);
+   if(R()<.5){const g=Math.floor(R()*D),o=a[i];if(g===o)continue;a[i]=g;const c=cost(a);if(c<=k)k=c;else a[i]=o;}
+   else{const j=Math.floor(R()*list.length);if(a[i]===a[j])continue;[a[i],a[j]]=[a[j],a[i]];const c=cost(a);if(c<=k)k=c;else[a[i],a[j]]=[a[j],a[i]];}
+  }
+  if(k<bk){bk=k;best=a.slice();}
+ }
+ // düğümcüleri satır sırasına göre numarala
+ const first={};list.forEach((m,i)=>{const g=best[i],key=m.r*3+m.c;if(first[g]===undefined||key<first[g])first[g]=key;});
+ const rank=Object.keys(first).sort((x,y)=>first[x]-first[y]).map(Number);
+ list.forEach((m,i)=>{DG[m.n]=rank.indexOf(best[i]);});
+}
+
+function summary(map,count,label){
+ const rows=[];
+ for(let g=0;g<count;g++){
+  const ms=MS.filter(m=>map[m.n]===g).sort((a,b)=>num(a.n)-num(b.n));
+  const t=ms.reduce((s,m)=>s+(Number(S.ton[m.n])||0),0);
+  rows.push(`<tr><td><span class="dot" style="background:${PAL[g]}"></span><b>${label} ${g+1}</b></td><td class="m">${ms.length}</td><td class="m">${t?fmt(t):"–"}</td><td class="m">${ms.map(m=>m.n).join(", ")||"–"}</td></tr>`);
+ }
+ return `<tr><th>Grup</th><th>Sayı</th><th>Tonaj</th><th>Makineler</th></tr>`+rows.join("");
+}
+function chips(root,count,act,onPick,eraser){
+ root.innerHTML="";
+ for(let g=0;g<count;g++){const b=document.createElement("button");b.className="chip"+(act===g?" on":"");b.style.background=PAL[g];b.textContent=(eraser?"Poycu ":"Düğümcü ")+(g+1);if(onPick)b.onclick=()=>onPick(g);else b.disabled=true,b.style.cursor="default";root.append(b);}
+}
+function render(){
+ S.P=Math.max(1,Math.min(6,S.P));S.D=Math.max(1,Math.min(6,S.D));if(S.act>=S.P)S.act=S.P-1;
+ MS.forEach(m=>{if(S.pg[m.n]>=S.P)S.pg[m.n]=S.P-1;});
+ $("pv").textContent=S.P;$("dv").textContent=S.D;
+ distribute();
+ const nSel=Object.keys(S.pg).filter(k=>S.pg[k]!==undefined).length;
+ $("pinfo").textContent=nSel+" / "+MS.length+" makine seçili";
+ $("dinfo").textContent=Math.min(S.D,nSel)+" düğümcü";
+ chips($("pchips"),S.P,S.act,g=>{S.act=g;save();render();},true);
+ chips($("dchips"),S.D,-1,null,false);
+ $("pgrid").innerHTML=MS.map(m=>{const g=S.pg[m.n],on=g!==undefined;
+  return `<div class="cell pick${on?" on":""}" data-n="${m.n}" style="${on?"background:"+PAL[g]:""}">${m.n}<small>${on?"P"+(g+1):""}</small></div>`;}).join("");
+ $("dgrid").innerHTML=MS.map(m=>{const g=DG[m.n],on=g!==undefined,t=Number(S.ton[m.n])||0;
+  return `<div class="cell${on?" on":""}" style="${on?"background:"+PAL[g]:""}">${m.n}<small>${on?"D"+(g+1)+(t?" · "+fmt(t):""):""}</small></div>`;}).join("");
+ $("ptab").innerHTML=summary(S.pg,S.P,"Poycu");
+ $("dtab").innerHTML=summary(DG,S.D,"Düğümcü");
+ document.querySelectorAll("#pgrid .pick").forEach(el=>el.onclick=()=>{
+  const n=el.dataset.n;if(S.pg[n]===S.act)delete S.pg[n];else S.pg[n]=S.act;save();render();});
+}
+function bump(k,d){S[k]+=d;save();render();}
+$("pm").onclick=()=>bump("P",-1);$("pp").onclick=()=>bump("P",1);
+$("dm").onclick=()=>bump("D",-1);$("dp").onclick=()=>bump("D",1);
+$("re").onclick=()=>{S.seed++;save();render();};
+$("clr").onclick=()=>{S.pg={};save();render();};
+$("all").onclick=()=>{S.pg={};const per=MS.length/S.P;MS.forEach((m,i)=>{S.pg[m.n]=Math.min(S.P-1,Math.floor(i/per));});save();render();};
+$("tons").innerHTML=MS.slice().sort((a,b)=>num(a.n)-num(b.n)).map(m=>`<label>${m.n}<input type="number" min="0" step="any" data-n="${m.n}" placeholder="Tonaj" value="${S.ton[m.n]??""}"></label>`).join("");
+document.querySelectorAll("#tons input").forEach(i=>i.oninput=()=>{const v=i.value.trim();if(v==="")delete S.ton[i.dataset.n];else S.ton[i.dataset.n]=Number(v);save();render();});
+render();
+</script></body></html>
