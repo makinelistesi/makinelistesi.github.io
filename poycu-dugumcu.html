@@ -107,13 +107,13 @@ function distribute(){
 }
 
 function summary(map,count,label){
- const rows=[];
+ const rows=[],dv=Number(S.div)>0?Number(S.div):45,fd=x=>x.toLocaleString("tr-TR",{minimumFractionDigits:2,maximumFractionDigits:2});
  for(let g=0;g<count;g++){
   const ms=MS.filter(m=>map[m.n]===g).sort((a,b)=>num(a.n)-num(b.n));
   const t=ms.reduce((s,m)=>s+(Number(S.ton[m.n])||0),0);
-  rows.push(`<tr><td><span class="dot" style="background:${PAL[g]}"></span><b>${label} ${g+1}</b></td><td class="m">${ms.length}</td><td class="m">${t?fmt(t):"–"}</td><td class="m">${ms.map(m=>m.n).join(", ")||"–"}</td></tr>`);
+  rows.push(`<tr><td><span class="dot" style="background:${PAL[g]}"></span><b>${label} ${g+1}</b></td><td class="m">${ms.length}</td><td class="m">${t?fmt(t):"–"}</td><td class="m"><b>${t?fd(t/dv):"–"}</b></td><td class="m">${ms.map(m=>m.n).join(", ")||"–"}</td></tr>`);
  }
- return `<tr><th>Grup</th><th>Sayı</th><th>Tonaj</th><th>Makineler</th></tr>`+rows.join("");
+ return `<tr><th>Grup</th><th>Sayı</th><th>Tonaj</th><th>Tonaj ÷ ${dv}</th><th>Makineler</th></tr>`+rows.join("");
 }
 function chips(root,count,act,onPick,eraser){
  root.innerHTML="";
